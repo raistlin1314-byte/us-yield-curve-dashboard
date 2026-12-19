@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+
+# 抓取缓存（体积大、每日变动，不入库）；保留 Yahoo MOVE 快照作为基线
+data/raw/series/
+data/raw/data_snapshot.json
+data/*.log
+*.log
+
+# UST 调试残留
+data/ust_*.csv

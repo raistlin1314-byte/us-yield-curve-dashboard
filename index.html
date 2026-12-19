@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>美债收益率曲线推演看板</title>
+<script src="vendor/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#070a0e; --bg2:#0b1016; --card:#101722; --card2:#141c28;
+  --line:#1e2836; --line2:#273244;
+  --tx:#e8eef6; --tx2:#aab6c6; --tx3:#7c8899;
+  --teal:#2dd4bf; --teal-dim:#1a6b62;
+  --red:#f87171; --orange:#fb923c; --amber:#fbbf24; --green:#34d399;
+  --blue:#60a5fa; --purple:#a78bfa;
+  --mono:ui-monospace,"SF Mono",Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--tx);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:26px 20px 60px}
+header.top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px}
+h1{font-size:26px;font-weight:800;letter-spacing:.3px}
+.sub{color:var(--tx2);font-size:13px;margin-top:6px;max-width:820px}
+.sub b{color:var(--tx)}
+.btn{background:var(--card);border:1px solid var(--line2);color:var(--tx);
+  padding:8px 18px;border-radius:8px;cursor:pointer;font-size:13px;white-space:nowrap}
+.btn:hover{border-color:var(--teal);color:var(--teal)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+.card h2{font-size:15px;font-weight:700;margin-bottom:12px;color:var(--tx)}
+.card .hint{color:var(--tx3);font-size:12.5px;margin-bottom:10px}
+.kicker{color:var(--tx3);font-size:12px;letter-spacing:.6px;text-transform:uppercase;margin-bottom:8px}
+.stage-big{font-size:30px;font-weight:800;color:var(--teal);margin:2px 0 10px}
+.stage-sub{color:var(--tx2);font-size:13px}
+.stage-sub b{color:var(--tx)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:12px}
+.kpi{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi .lbl{color:var(--tx3);font-size:12px;margin-bottom:4px}
+.kpi .val{font-family:var(--mono);font-size:21px;font-weight:700;letter-spacing:-.3px}
+.kpi .val small{font-size:12px;color:var(--tx2);font-weight:500;margin-left:2px}
+.up{color:var(--red)} .down{color:var(--green)} .flat{color:var(--tx3)}
+.logic{background:var(--card2);border-left:3px solid var(--teal);border-radius:8px;padding:14px 16px;color:var(--tx2);font-size:13.5px}
+.logic b{color:var(--tx)}
+.stages{display:grid;gap:12px}
+.stage{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.stage.active{border-color:var(--teal-dim);background:linear-gradient(180deg,rgba(45,212,191,.06),transparent)}
+.stage .sh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.stage .st{font-weight:700;font-size:14.5px}
+.badge{font-size:11px;padding:2px 9px;border-radius:999px;border:1px solid var(--line2);color:var(--tx3);white-space:nowrap}
+.badge.on{color:var(--teal);border-color:var(--teal-dim);background:rgba(45,212,191,.08)}
+.badge.warn{color:var(--amber);border-color:#6b5518;background:rgba(251,191,36,.08)}
+.stage p{color:var(--tx2);font-size:13px;margin-bottom:10px}
+.cond{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:12.5px;color:var(--tx2)}
+.cond span{display:flex;align-items:center;gap:6px}
+.dot{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--tx3);display:inline-block;flex:none}
+.dot.y{border-color:var(--teal);background:var(--teal)}
+.falsey{margin-top:10px;color:var(--tx3);font-size:12.5px}
+.falsey b{color:var(--tx2)}
+.ladder{display:grid;gap:12px}
+.rung{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.rung .rh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.rung .rt{font-weight:700}
+.rung .big{font-family:var(--mono);font-size:24px;font-weight:700;margin:2px 0 6px}
+.rung .meta{color:var(--tx2);font-size:12.5px}
+.charts{display:grid;gap:14px}
+.chart-card{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.chart-card .ct{font-size:13px;font-weight:600;color:var(--tx2);margin-bottom:10px}
+.chart-box{position:relative;height:280px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--tx3);font-weight:600;font-size:11.5px;letter-spacing:.3px}
+td.num{font-family:var(--mono);text-align:right}
+th.num{text-align:right}
+tbody tr:hover{background:rgba(255,255,255,.02)}
+.tw{overflow-x:auto}
+.note{color:var(--tx3);font-size:12px;line-height:1.75;margin-top:14px}
+.note b{color:var(--tx2)}
+.failed{background:rgba(248,113,113,.07);border:1px solid rgba(248,113,113,.3);border-radius:8px;padding:10px 14px;margin-bottom:16px;font-size:12.5px;color:var(--tx2)}
+.failed b{color:var(--red)}
+@media(max-width:680px){h1{font-size:21px}.stage-big{font-size:24px}.grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>美债收益率曲线推演看板</h1>
+      <div class="sub" id="subtitle">付鹏《付鹏说》推演的私人监控版 · 数据服务端实时抓取 · 数据截至 <b id="asof">—</b> · 抓取于 <b id="fetched">—</b></div>
+    </div>
+    <button class="btn" id="refresh">刷新</button>
+  </header>
+
+  <div id="failedBox"></div>
+
+  <section class="card">
+    <div class="kicker">当前阶段判定（数据驱动，阈值为看板自设规则）</div>
+    <div class="stage-big" id="stageTitle">—</div>
+    <div class="stage-sub" id="stageNext">—</div>
+  </section>
+
+  <section class="card">
+    <div class="grid" id="kpis"></div>
+  </section>
+
+  <section class="card">
+    <div class="kicker">逻辑链</div>
+    <div class="logic" id="logic"></div>
+  </section>
+
+  <section class="card">
+    <div class="kicker">五阶段路径与触发条件</div>
+    <div class="stages" id="stages"></div>
+  </section>
+
+  <section class="card">
+    <div class="kicker">信用传导阶梯：尾部已爆（CCC）→ 向 B 迁移 → 向 BB 迁移 → 跨 BBB 边界</div>
+    <div class="hint">每级显示该评级 OAS 与20日变化，及与下一级的阶梯差。阶梯差由 OAS 逐日相减自算。</div>
+    <div class="ladder" id="ladder"></div>
+  </section>
+
+  <section class="card">
+    <div class="kicker">图表</div>
+    <div class="charts">
+      <div class="chart-card"><div class="ct">收益率曲线（当前 / 1月前 / 3月前）</div><div class="chart-box"><canvas id="cCurve"></canvas></div></div>
+      <div class="chart-card"><div class="ct">利差历史（10Y-2Y / 30Y-10Y，%）</div><div class="chart-box"><canvas id="cSpread"></canvas></div></div>
+      <div class="chart-card"><div class="ct">信用利差 OAS（CCC / B / BB / BBB / HY，%）</div><div class="chart-box"><canvas id="cOas"></canvas></div></div>
+      <div class="chart-card"><div class="ct">评级阶梯差（BB-BBB / B-BB / HY-IG，%）</div><div class="chart-box"><canvas id="cLadder"></canvas></div></div>
+      <div class="chart-card"><div class="ct">尾部阶梯差（CCC-B / CCC-BB，%）</div><div class="chart-box"><canvas id="cTail"></canvas></div></div>
+      <div class="chart-card"><div class="ct">波动率（MOVE 债市VIX / VIX）</div><div class="chart-box"><canvas id="cVol"></canvas></div></div>
+    </div>
+  </section>
+
+  <div id="tables"></div>
+
+  <div class="note" id="footnote"></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

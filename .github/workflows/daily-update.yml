@@ -1,0 +1,53 @@
+name: daily-update
+
+on:
+  schedule:
+    # UTC 01:07 ≈ 北京 09:07；避开整点高峰（GitHub 调度可能延迟数分钟）
+    - cron: "7 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Fetch data
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+        run: python scripts/fetch.py --refresh --sleep 1
+
+      - name: Report
+        run: |
+          python - <<'PY'
+          import json
+          d = json.load(open("data/data.json", encoding="utf-8"))
+          print("generated_at:", d["generated_at"])
+          print("series:", len(d["series"]),
+                "failed:", len(d["failed"]),
+                "stale:", len(d.get("stale", [])))
+          print("curve_latest:", d["curve_latest"])
+          for x in d.get("failed", []):
+              print("FAIL", x["id"], str(x.get("error", ""))[:140])
+          for x in d.get("stale", []):
+              print("STALE", x["id"], str(x.get("error", ""))[:140])
+          PY
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/data.json data/raw/move_yahoo.json
+          if git diff --cached --quiet; then
+            echo "no change, skip commit"
+          else
+            git commit -m "data: daily update $(date -u +%Y-%m-%d)"
+            git push
+          fi
