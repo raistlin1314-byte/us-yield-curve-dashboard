@@ -36,15 +36,24 @@ python scripts/fetch.py --refresh --sleep 1   # 每日更新用：强制重抓�
 python -m http.server 8080       # 本地预览 http://localhost:8080
 ```
 
-已发布为在线链接（WorkBuddy 应用发布，静态站点，无需后端）：
+## 在线版
+
+**主链接（GitHub Pages，7×24 云端自动更新）**
+<https://raistlin1314-byte.github.io/us-yield-curve-dashboard/>
+
+源码仓库：<https://github.com/raistlin1314-byte/us-yield-curve-dashboard>
+
+旧链接（WorkBuddy 应用发布，已不再每日更新，保留备用）：
 <https://us-yield-curve-dashboard.app.workbuddy.host/?sharecode=CSIHYYDWPG>
 
-## 定时更新（WorkBuddy 自动化）
+## 定时更新（GitHub Actions）
 
-- 任务名：美债收益率曲线推演看板 · 每日更新与同步线上（ACTIVE）
-- 调度：每天 09:00（北京），`FREQ=DAILY;BYHOUR=9;BYMINUTE=0`
-- 流程：`fetch.py --refresh --sleep 1` → 校验 `data.json` → 重新发布（覆盖原链接，链接不变）
-- **限制：WorkBuddy 自动化在本机客户端调度执行，需要桌面端保持在线**，不是 7×24 云端 cron。若某天没开机，当天就不会更新。
+- 仓库 `.github/workflows/daily-update.yml`，每天 **UTC 01:07（北京 09:07）** 触发，也支持手动 dispatch。
+- 流程：`fetch.py --refresh --sleep 1` → 打印校验摘要 → 有变化才 commit + push `data/data.json`。
+- push 到 `main` 后 GitHub Pages 自动重建（legacy 分支部署，`.nojekyll` 已禁用 Jekyll）。
+- FRED key 存于仓库 Secret `FRED_API_KEY`，不入库；本地则在 `~/.workbuddy/fred_api_key.txt`。
+- 云端（GitHub 出口）可直连 Yahoo，MOVE 也能拿到当日值；本机不行（Yahoo 403），本机刷新会标 stale 并回退到仓库快照。
+- 备用：本机 WorkBuddy 自动化「每日更新与同步线上」已暂停，避免两个线上版本各自更新。
 
 ## 口径与边界
 
